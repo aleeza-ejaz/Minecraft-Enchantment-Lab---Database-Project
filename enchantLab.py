@@ -18,6 +18,7 @@ Tables used:
     item_enchantments  -> write: the build's enchantments + levels
 """
 
+from os import name
 import sqlite3
 import tkinter as tk
 from collections import namedtuple
@@ -304,7 +305,7 @@ def apply_theme(root):
     c, f = COLORS, FONTS
     style = ttk.Style(root)
     style.theme_use("clam")   # the only built-in theme that honors custom colors on every platform
-
+    
     root.configure(bg=c["background"])
 
     # Dropdown list of the Combobox is a plain tk Listbox, so it is themed through the option database
@@ -542,12 +543,18 @@ class App(tk.Tk):
         self.level_sp.grid(row=0, column=2)
         ttk.Button(add_row, text="Add", style="Accent.TButton", command=self.add_enchant).grid(
             row=0, column=3, padx=(10, 0))
+        
+        # -- names of enchantments that are checked
+        self.checked = set() 
 
-        self.table = ttk.Treeview(ench, columns=("name", "level", "effect"), show="headings", height=6, selectmode="browse")
-        for key, label, width, anchor in (("name", "Enchantment", 170, "w"), ("level", "Level", 70, "center"),
-                                          ("effect", "Effect", 340, "w")):
-            self.table.heading(key, text=label)
+        self.table = ttk.Treeview(ench, columns=("check", "name", "level", "effect"),
+                          show="headings", height=6, selectmode="none")
+        for key, label, width, anchor in (("check", "", 40, "center"), ("name", "Enchantment", 170, "w"),
+                                  ("level", "Level", 70, "center"), ("effect", "Effect", 340, "w")):
+            self.table.heading(key, text=label, anchor=anchor)
             self.table.column(key, width=width, anchor=anchor, stretch=(key == "effect"))
+        self.table.heading("check", text="\u2610", command=self.toggle_all)
+        self.table.bind("<Button-1>", self.on_table_click)
         self.table.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(10, 0))
         ttk.Button(ench, text="Remove selected", command=self.remove_enchant).grid(row=2, column=0, sticky="w", pady=(8, 0))
         ttk.Button(ench, text="Save build", style="Accent.TButton", command=self.save_build).grid(
@@ -579,6 +586,20 @@ class App(tk.Tk):
             self.tiles[key] = lbl
 
         
+    def on_table_click(self, event):
+        if self.table.identify_region(event.x, event.y) != "cell":
+            return
+        name = self.table.identify_row(event.y)
+        if name:
+            self.checked.symmetric_difference_update({name})
+            self.refresh_table()
+
+    def toggle_all(self):
+        if self.build and self.checked == set(self.build):
+            self.checked.clear()
+        else:
+            self.checked = set(self.build)
+        self.refresh_table()
 
     def on_tool_change(self):
         tool = self.tool_var.get()
@@ -607,15 +628,22 @@ class App(tk.Tk):
         self.refresh_table()
 
     def remove_enchant(self):
-        sel = self.table.selection()
-        if sel:
-            self.build.pop(sel[0], None)
-            self.refresh_table()
+        if not self.checked:
+            return messagebox.showinfo("Nothing checked", "Click the enchantments you want to remove first.")
+        for name in self.checked:
+            self.build.pop(name, None)
+        self.checked.clear()
+        self.refresh_table()
 
     def refresh_table(self):
+        self.checked &= set(self.build)
         self.table.delete(*self.table.get_children())
         for name, lvl in self.build.items():
-            self.table.insert("", "end", iid=name, values=(name, lvl, effect_text(self.by_name[name], lvl)))
+            mark = "\u2611" if name in self.checked else "\u2610"
+            self.table.insert("", "end", iid=name,
+                                values=(mark, name, lvl, effect_text(self.by_name[name], lvl)))
+        all_on = bool(self.build) and self.checked == set(self.build)
+        self.table.heading("check", text="\u2611" if all_on else "\u2610")
         self.refresh_summary()
 
     def refresh_summary(self):
