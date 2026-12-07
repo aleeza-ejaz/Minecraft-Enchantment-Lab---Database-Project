@@ -53,7 +53,7 @@ DB_CONFIG = dict(
     host=os.environ.get("ENCHANT_DB_HOST", "localhost"),
     port=int(os.environ.get("ENCHANT_DB_PORT", "3306")),
     user=os.environ.get("ENCHANT_DB_USER", "root"),
-    password=os.environ.get("ENCHANT_DB_PASSWORD", "your_password"), #update "your_password" with your password for mySQL
+    password=os.environ.get("ENCHANT_DB_PASSWORD", "Rekiiken@617"), #update "your_password" with your password for mySQL
     database=os.environ.get("ENCHANT_DB_NAME", "enchantments"),
     autocommit=True,
 )
